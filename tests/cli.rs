@@ -9388,10 +9388,10 @@ fn a_duplicate_ion_code_is_a_usage_error() {
         "--formation",
         "--ion",
         "iam",
-        "1am1P",
+        "1am1H",
         "--ion",
         "iam",
-        "1am1P",
+        "1am1H",
     ]);
     assert_eq!(run.status.code(), Some(2), "{}", stderr(&run));
 }
@@ -9414,10 +9414,10 @@ fn a_token_whose_neutral_part_names_a_declared_ion_is_a_usage_error() {
         "--formation",
         "--ion",
         "iam",
-        "1am1P",
+        "1am1H",
         "--ion",
         "x",
-        "1iam1P",
+        "1iam1H",
     ]);
     assert_eq!(run.status.code(), Some(2), "{}", stderr(&run));
 }
@@ -9438,7 +9438,7 @@ fn ion_with_conc_is_a_usage_error() {
         "--formation",
         "--ion",
         "iam",
-        "1am1P",
+        "1am1H",
         "--conc",
         "am",
         "100ppt",
@@ -9466,7 +9466,7 @@ fn ion_with_a_hydration_or_solvation_flag_is_a_usage_error() {
         &["--psolvent", "101325"],
     ];
     for extra in cases {
-        let mut args = vec![db.as_str(), "--formation", "--ion", "iam", "1am1P"];
+        let mut args = vec![db.as_str(), "--formation", "--ion", "iam", "1am1H"];
         args.extend_from_slice(extra);
         let run = cjkqc(&args);
         assert_eq!(run.status.code(), Some(2), "{extra:?}: {}", stderr(&run));
@@ -9491,19 +9491,19 @@ fn a_multi_ion_polarity_works_end_to_end() {
         "--formation",
         "--ion",
         "iam",
-        "1am1P",
+        "1am1H",
         "--ion",
         "idma",
-        "1dma1P",
+        "1dma1H",
     ]);
     assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
     let text = stdout(&run);
-    let reference = formation_row(&text, "1am1P");
+    let reference = formation_row(&text, "1am1H");
     assert!(
         reference[1..].iter().all(|value| value == "0.0000000000"),
         "{text}"
     );
-    let other = formation_row(&text, "1dma1P");
+    let other = formation_row(&text, "1dma1H");
     // mu = -49.5 - (-50.0) = 0.5 Eh; the idma formation is
     // -39.0 - (-40.0 + 0.5) = 0.5 Eh.
     assert_eq!(other[4], format!("{:.10}", 0.5), "{text}");
@@ -9529,19 +9529,19 @@ fn declaration_order_not_sort_chooses_the_zero_point_end_to_end() {
         "g",
         "--ion",
         "idma",
-        "1dma1P",
+        "1dma1H",
         "--ion",
         "iam",
-        "1am1P",
+        "1am1H",
     ]);
     assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
     let text = stdout(&run);
-    let reference = formation_row(&text, "1dma1P");
+    let reference = formation_row(&text, "1dma1H");
     assert!(
         reference[1..].iter().all(|value| value == "0.0000000000"),
         "{text}"
     );
-    let other = formation_row(&text, "1am1P");
+    let other = formation_row(&text, "1am1H");
     // mu = -39.0 - (-40.0) = 1.0 Eh; the iam formation is
     // -49.5 - (-50.0 + 1.0) = -0.5 Eh.
     assert_eq!(other[4], format!("{:.10}", -0.5), "{text}");
@@ -9560,7 +9560,7 @@ fn ion_alone_is_not_a_visible_outcome() {
             RecordStatus::Ok,
         )],
     );
-    let run = cjkqc(&[&db, "--ion", "iam", "1am1P"]);
+    let run = cjkqc(&[&db, "--ion", "iam", "1am1H"]);
     assert_eq!(run.status.code(), Some(2), "{}", stderr(&run));
 }
 
@@ -9577,12 +9577,12 @@ fn the_name_column_prints_the_acdc_token_under_ion() {
             RecordStatus::Ok,
         )],
     );
-    let run = cjkqc(&[&db, "--components", "--name", "--ion", "iam", "1am1P"]);
+    let run = cjkqc(&[&db, "--components", "--name", "--ion", "iam", "1am1H"]);
     assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
     let text = stdout(&run);
     let lines = rows(&text);
     assert_eq!(lines[0], ["name", "components"]);
-    assert_eq!(lines[1], ["1am1P", "1iam"]);
+    assert_eq!(lines[1], ["1am1H", "1iam"]);
 }
 
 #[test] // rq-e09d20d7
@@ -9598,11 +9598,11 @@ fn components_keeps_the_raw_ion_code() {
             RecordStatus::Ok,
         )],
     );
-    let run = cjkqc(&[&db, "--components", "--name", "--ion", "iam", "1am1P"]);
+    let run = cjkqc(&[&db, "--components", "--name", "--ion", "iam", "1am1H"]);
     assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
     let text = stdout(&run);
     let lines = rows(&text);
-    assert_eq!(lines[1][0], "1am1P");
+    assert_eq!(lines[1][0], "1am1H");
     assert_eq!(lines[1][1], "1iam");
 }
 
@@ -9617,12 +9617,12 @@ fn extract_matches_the_stored_ion_code_not_the_acdc_spelling() {
             comp_line("sa1", Some(-80.0), &[("sa", 1)], RecordStatus::Ok),
         ],
     );
-    let run = cjkqc(&[&db, "--extract", "1isa", "--name", "--ion", "isa", "1sa1H"]);
+    let run = cjkqc(&[&db, "--extract", "1isa", "--name", "--ion", "isa", "1sa1R"]);
     assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
     let text = stdout(&run);
     let lines = rows(&text);
     assert_eq!(lines.len(), 2, "{text}");
-    assert_eq!(lines[1], ["1sa1H"]);
+    assert_eq!(lines[1], ["1sa1R"]);
 }
 
 #[test] // rq-9df91500
@@ -9638,7 +9638,7 @@ fn a_missing_reference_ion_monomer_is_a_usage_error() {
             RecordStatus::Ok,
         )],
     );
-    let run = cjkqc(&[&db, "--formation", "--ion", "iam", "1am1P"]);
+    let run = cjkqc(&[&db, "--formation", "--ion", "iam", "1am1H"]);
     assert_eq!(run.status.code(), Some(2), "{}", stderr(&run));
     assert!(stderr(&run).contains("iam"), "{}", stderr(&run));
 }
@@ -9654,16 +9654,16 @@ fn the_corrected_ion_section_uses_corrected_references() {
             thermo_line("isa2", -200.0, &[("isa", 2)], Some(-1.0)),
         ],
     );
-    let run = cjkqc(&[&db, "--formation-corr", "--ion", "isa", "1sa1H"]);
+    let run = cjkqc(&[&db, "--formation-corr", "--ion", "isa", "1sa1R"]);
     assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
     let text = stdout(&run);
     let section = corrected_section(&text);
-    let reference = formation_row(section, "1sa1H");
+    let reference = formation_row(section, "1sa1R");
     assert!(
         reference[1..].iter().all(|value| value == "0.0000000000"),
         "{text}"
     );
-    let cluster = formation_row(section, "2sa2H");
+    let cluster = formation_row(section, "2sa2R");
     assert!(cluster[1..].iter().all(|value| value != "-"), "{text}");
 }
 
@@ -9680,10 +9680,10 @@ fn bavg_with_ion_uses_the_ensemble_references() {
             gibbs_json("iam2", -100.0, &[("iam", 2)]),
         ],
     );
-    let run = cjkqc(&[&db, "--formation", "--bavg", "--ion", "iam", "1am1P"]);
+    let run = cjkqc(&[&db, "--formation", "--bavg", "--ion", "iam", "1am1H"]);
     assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
     let text = stdout(&run);
-    for token in ["1am", "1am1P"] {
+    for token in ["1am", "1am1H"] {
         let row = formation_row(&text, token);
         assert!(
             row[1..].iter().all(|value| value == "0.0000000000"),
@@ -9703,8 +9703,8 @@ fn cnt_alone_with_ion_is_an_accepted_no_op() {
             thermo_line("isa2", -200.0, &[("isa", 2)], None),
         ],
     );
-    let plain = cjkqc(&[&db, "--formation", "--ion", "isa", "1sa1H"]);
-    let cnt = cjkqc(&[&db, "--formation", "--cnt", "--ion", "isa", "1sa1H"]);
+    let plain = cjkqc(&[&db, "--formation", "--ion", "isa", "1sa1R"]);
+    let cnt = cjkqc(&[&db, "--formation", "--cnt", "--ion", "isa", "1sa1R"]);
     assert_eq!(plain.status.code(), Some(0), "{}", stderr(&plain));
     assert_eq!(cnt.status.code(), Some(0), "{}", stderr(&cnt));
     assert_eq!(stdout(&plain), stdout(&cnt));
@@ -9723,9 +9723,9 @@ fn ion_with_only_name_does_not_require_a_reference_monomer() {
             RecordStatus::Ok,
         )],
     );
-    let run = cjkqc(&[&db, "--name", "--ion", "iam", "1am1P"]);
+    let run = cjkqc(&[&db, "--name", "--ion", "iam", "1am1H"]);
     assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
     let text = stdout(&run);
     let lines = rows(&text);
-    assert_eq!(lines[1], ["1am1sa1P"]);
+    assert_eq!(lines[1], ["1am1sa1H"]);
 }

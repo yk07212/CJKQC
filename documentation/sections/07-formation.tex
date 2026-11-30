@@ -306,31 +306,31 @@ ion and gives the name that code should have in an ACDC cluster name. It may
 be repeated, once per ion code. For example,
 
 \begin{verbatim}
-CJKQC db.jsonl --formation --ion isa 1sa1H --ion iam 1am1P --unit --name
+CJKQC db.jsonl --formation --ion isa 1sa1R --ion iam 1am1H --unit --name
 \end{verbatim}
 
 declares \texttt{isa} as bisulfate and \texttt{iam} as ammonium.
 
 A TOKEN is written like a cluster name: a count before each code, with no
-separators. Use the uppercase letter \texttt{P} for each added proton and
-\texttt{H} for each removed proton. Thus \texttt{1am1P} is ammonium,
-\texttt{1sa1H} is bisulfate, and \texttt{1sa2H} is sulfate. A token may be
-only a proton, for example \texttt{1P}. Counts multiply: two records with
-code \texttt{isa} become \texttt{2sa2H} when the token is
-\texttt{1sa1H}.
+separators. Use the uppercase letter \texttt{H} for each added proton and
+\texttt{R} for each removed proton. Thus \texttt{1am1H} is ammonium,
+\texttt{1sa1R} is bisulfate, and \texttt{1sa2R} is sulfate. A token may be
+only a proton, for example \texttt{1H}. Counts multiply: two records with
+code \texttt{isa} become \texttt{2sa2R} when the token is
+\texttt{1sa1R}.
 
 \flg{--ion} changes only names and reference energies; it never changes the
 stored composition. The \fld{name} column and the formation sections use
 the ACDC name. \flg{--components}, \flg{--extract}, grouping, and the
 stored database keep the original short codes. A cluster written
-\texttt{2isa1am1sa} therefore prints as \texttt{1am3sa2P} under
-\flg{--ion isa 1sa1P}.
+\texttt{2isa1am1sa} therefore prints as \texttt{1am3sa2R} under
+\flg{--ion isa 1sa1R}.
 
-For each polarity — positive ions with \texttt{P}, negative ions with
-\texttt{H} — the first \flg{--ion} setting is the zero point. If there is
+For each polarity — positive ions with \texttt{H}, negative ions with
+\texttt{R} — the first \flg{--ion} setting is the zero point. If there is
 only one declared ion of that polarity, it is its own zero point and no
 neutral parent monomer is needed; a set containing only \texttt{isa}
-records therefore works with \flg{--ion isa 1sa1H} even when no neutral
+records therefore works with \flg{--ion isa 1sa1R} even when no neutral
 \texttt{sa} monomer is present.
 
 If several ions of the same polarity are declared, the first one defines the
@@ -349,11 +349,12 @@ accepted no-op. Like every settings flag, \flg{--ion} does not produce
 output by itself: add a print flag or \flg{--out}.
 
 \begin{warning}
-The letters \texttt{P} and \texttt{H} are reserved only inside a TOKEN. An
-undeclared stored code that is literally \texttt{P} or \texttt{H} prints
-exactly like a proton marker, so a cluster with a component named
-\texttt{P} looks the same as an added proton. Avoid those short codes, or
-declare them explicitly with \flg{--ion}.
+The letters \texttt{H} and \texttt{R} are reserved only inside a TOKEN. An
+undeclared stored code that is literally \texttt{H} or \texttt{R} prints
+like a proton marker, so a cluster with a component named \texttt{H} looks
+the same as an added proton and one named \texttt{R} looks the same as a
+removed proton. Avoid those short codes, or declare them explicitly with
+\flg{--ion}.
 \end{warning}
 
 \subsection{A formation example}\label{sec:formation-example}

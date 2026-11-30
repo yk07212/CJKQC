@@ -288,8 +288,8 @@ disable it.
   `--ion CODE TOKEN` (`rqm/formation.md` Ionic References) the `name`
   cell prints the ACDC token instead: each declared ion code contributes
   its TOKEN's neutral pairs times the code's count, followed by the
-  removed-proton `H` and added-proton `P` totals, so `1iam` prints as
-  `1am1P`. `--components`, `--filename`, extract queries, grouping, and
+  removed-proton `R` and added-proton `H` totals, so `1iam` prints as
+  `1am1H`. `--components`, `--filename`, extract queries, grouping, and
   stored records keep the raw codes. `filename`
   prints the record's `name` — the stem of the source file name
   (`rqm/record.md`); `path` prints the record's `source_path`
@@ -858,8 +858,8 @@ Feature: Filtering, sorting, and printing
   @rq-224ec53a
   Scenario: The name column prints the ACDC token under --ion
     Given a database with one ok record with components iam = 1
-    When CJKQC is invoked with the database, "--name --ion iam 1am1P" and no --out
-    Then the name column prints 1am1P
+    When CJKQC is invoked with the database, "--name --ion iam 1am1H" and no --out
+    Then the name column prints 1am1H
     And the components column still prints 1iam
 
   @rq-c0c700b2

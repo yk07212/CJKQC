@@ -245,7 +245,7 @@ struct Cli {
     bavg: bool,
 
     /// Declare a stored ion code and its ACDC composition, CODE TOKEN,
-    /// e.g. `--ion isa 1sa1H` (repeatable; rqm/formation.md Ionic
+    /// e.g. `--ion isa 1sa1R` (repeatable; rqm/formation.md Ionic
     /// References). A settings flag.
     #[arg(long = "ion", num_args = 2, value_names = ["CODE", "TOKEN"])]
     ion: Vec<String>,

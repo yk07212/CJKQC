@@ -1270,7 +1270,7 @@ fn electronic_references(pairs: &[(&str, f64)]) -> MonomerReferences {
 
 #[test] // rq-1560f041
 fn an_ion_token_parses_into_neutral_molecules_and_added_protons() {
-    let token = parse_acdc_token("1am1P").expect("token parses");
+    let token = parse_acdc_token("1am1H").expect("token parses");
     assert_eq!(token.neutral, components(&[("am", 1)]));
     assert_eq!(token.protons, 1);
     assert_eq!(token.kind, ProtonKind::Added);
@@ -1278,7 +1278,7 @@ fn an_ion_token_parses_into_neutral_molecules_and_added_protons() {
 
 #[test] // rq-32cc4472
 fn an_ion_token_parses_removed_protons() {
-    let token = parse_acdc_token("2sa2H").expect("token parses");
+    let token = parse_acdc_token("2sa2R").expect("token parses");
     assert_eq!(token.neutral, components(&[("sa", 2)]));
     assert_eq!(token.protons, 2);
     assert_eq!(token.kind, ProtonKind::Removed);
@@ -1286,7 +1286,7 @@ fn an_ion_token_parses_removed_protons() {
 
 #[test] // rq-6bccfd36
 fn a_bare_proton_token_is_valid() {
-    let token = parse_acdc_token("1P").expect("token parses");
+    let token = parse_acdc_token("1H").expect("token parses");
     assert!(token.neutral.is_empty());
     assert_eq!(token.protons, 1);
     assert_eq!(token.kind, ProtonKind::Added);
@@ -1298,45 +1298,62 @@ fn a_token_without_a_proton_marker_is_invalid() {
 }
 
 #[test] // rq-5b7a95ea
-fn a_token_mixing_p_and_h_is_invalid() {
-    assert!(parse_acdc_token("1sa1H1P").is_err());
+fn a_token_mixing_h_and_r_is_invalid() {
+    assert!(parse_acdc_token("1sa1R1H").is_err());
 }
 
 #[test] // rq-3a4da0c5
 fn a_token_with_a_hyphenated_label_is_invalid() {
-    assert!(parse_acdc_token("1sa1H-1conf").is_err());
+    assert!(parse_acdc_token("1sa1R-1conf").is_err());
 }
 
 #[test] // rq-35eab7ec
 fn the_acdc_token_multiplies_the_ion_count() {
-    let ions = ion_declarations(&[("isa", "1sa1H")]);
+    let ions = ion_declarations(&[("isa", "1sa1R")]);
     assert_eq!(
         acdc_composition_token(Some(&components(&[("isa", 2)])), &ions),
-        Some("2sa2H".to_string())
+        Some("2sa2R".to_string())
     );
 }
 
 #[test] // rq-8cfefe27
 fn the_acdc_token_combines_an_ion_with_explicit_neutral_parents() {
-    let ions = ion_declarations(&[("isa", "1sa1H")]);
+    let ions = ion_declarations(&[("isa", "1sa1R")]);
     assert_eq!(
         acdc_composition_token(Some(&components(&[("isa", 1), ("sa", 1)])), &ions),
-        Some("2sa1H".to_string())
+        Some("2sa1R".to_string())
     );
 }
 
 #[test] // rq-77c8e134
 fn undeclared_codes_stay_in_the_acdc_token() {
-    let ions = ion_declarations(&[("iam", "1am1P")]);
+    let ions = ion_declarations(&[("iam", "1am1H")]);
     assert_eq!(
         acdc_composition_token(Some(&components(&[("iam", 1), ("x", 1)])), &ions),
-        Some("1am1x1P".to_string())
+        Some("1am1x1H".to_string())
     );
+}
+
+#[test] // rq-c19ab727
+fn the_acdc_token_orders_removed_before_added_protons() {
+    let ions = ion_declarations(&[("isa", "1sa1R"), ("iam", "1am1H")]);
+    assert_eq!(
+        acdc_composition_token(Some(&components(&[("isa", 2), ("iam", 1)])), &ions),
+        Some("1am2sa2R1H".to_string())
+    );
+}
+
+#[test] // rq-0fd47d97
+fn an_uppercase_p_is_an_ordinary_neutral_code() {
+    let token = parse_acdc_token("1P1H").expect("token parses");
+    assert_eq!(token.neutral, components(&[("P", 1)]));
+    assert_eq!(token.protons, 1);
+    assert_eq!(token.kind, ProtonKind::Added);
 }
 
 #[test] // rq-eecbf103
 fn a_lone_ion_code_is_its_own_reference_without_neutral_parents() {
-    let ions = ion_declarations(&[("isa", "1sa1H")]);
+    let ions = ion_declarations(&[("isa", "1sa1R")]);
     let references = electronic_references(&[("isa", -100.0)]);
     let effective = acdc_monomer_references(&references, &ions);
     assert_eq!(effective.electronic.get("isa"), Some(&-100.0));
@@ -1344,7 +1361,7 @@ fn a_lone_ion_code_is_its_own_reference_without_neutral_parents() {
 
 #[test] // rq-a8c9d487
 fn the_first_declared_positive_ion_is_the_zero_point() {
-    let ions = ion_declarations(&[("iam", "1am1P"), ("idma", "1dma1P")]);
+    let ions = ion_declarations(&[("iam", "1am1H"), ("idma", "1dma1H")]);
     let references = electronic_references(&[
         ("am", -50.0),
         ("dma", -40.0),
@@ -1366,7 +1383,7 @@ fn the_first_declared_positive_ion_is_the_zero_point() {
 
 #[test] // rq-38ba7c86
 fn declaration_order_not_sort_chooses_the_zero_point() {
-    let ions = ion_declarations(&[("idma", "1dma1P"), ("iam", "1am1P")]);
+    let ions = ion_declarations(&[("idma", "1dma1H"), ("iam", "1am1H")]);
     let references = electronic_references(&[
         ("am", -50.0),
         ("dma", -40.0),
@@ -1381,7 +1398,7 @@ fn declaration_order_not_sort_chooses_the_zero_point() {
 
 #[test] // rq-45390ea2
 fn a_missing_neutral_parent_leaves_non_reference_ions_undefined() {
-    let ions = ion_declarations(&[("iam", "1am1P"), ("idma", "1dma1P")]);
+    let ions = ion_declarations(&[("iam", "1am1H"), ("idma", "1dma1H")]);
     // No am reference, so mu is undefined; the reference ion keeps its own
     // reference and the other ion loses its scale.
     let references = electronic_references(&[("dma", -40.0), ("iam", -49.5), ("idma", -39.0)]);
@@ -1392,7 +1409,7 @@ fn a_missing_neutral_parent_leaves_non_reference_ions_undefined() {
 
 #[test] // rq-33f96f23
 fn multiply_charged_ions_scale_the_reference_potential() {
-    let ions = ion_declarations(&[("isa", "1sa1H"), ("iisa", "1sa2H")]);
+    let ions = ion_declarations(&[("isa", "1sa1R"), ("iisa", "1sa2R")]);
     let references = electronic_references(&[("sa", -90.0), ("isa", -100.0), ("iisa", -108.0)]);
     let effective = acdc_monomer_references(&references, &ions);
     // mu = ref(isa) - ref(sa) = -10; eff(iisa) = ref(sa) + 2*mu = -110.
@@ -1408,7 +1425,7 @@ fn multiply_charged_ions_scale_the_reference_potential() {
 
 #[test] // rq-0f165990
 fn a_duplicate_ion_code_is_rejected() {
-    let ions = ion_declarations(&[("iam", "1am1P"), ("iam", "1am1P")]);
+    let ions = ion_declarations(&[("iam", "1am1H"), ("iam", "1am1H")]);
     assert_eq!(
         validate_ion_declarations(&ions),
         Err(IonDeclarationError::DuplicateCode {
@@ -1419,7 +1436,7 @@ fn a_duplicate_ion_code_is_rejected() {
 
 #[test] // rq-a91db93c
 fn a_token_whose_neutral_part_names_a_declared_ion_is_rejected() {
-    let ions = ion_declarations(&[("iam", "1am1P"), ("x", "1iam1P")]);
+    let ions = ion_declarations(&[("iam", "1am1H"), ("x", "1iam1H")]);
     assert_eq!(
         validate_ion_declarations(&ions),
         Err(IonDeclarationError::NeutralCodeIsIon {
@@ -1430,9 +1447,9 @@ fn a_token_whose_neutral_part_names_a_declared_ion_is_rejected() {
 
 #[test] // rq-eb7da353
 fn bare_proton_references_use_the_proton_monomer_directly() {
-    // The reference token 1P has no neutral parent, so mu is its own
+    // The reference token 1H has no neutral parent, so mu is its own
     // reference and the other ion reads its neutral parent plus mu.
-    let ions = ion_declarations(&[("p", "1P"), ("iam", "1am1P")]);
+    let ions = ion_declarations(&[("p", "1H"), ("iam", "1am1H")]);
     let references = electronic_references(&[("p", -1.0), ("am", -50.0), ("iam", -49.5)]);
     let effective = acdc_monomer_references(&references, &ions);
     assert_eq!(effective.electronic.get("p"), Some(&-1.0));
@@ -1456,7 +1473,7 @@ fn corrected_electronic_references(pairs: &[(&str, f64)]) -> CorrectedMonomerRef
 
 #[test] // rq-aef2862b
 fn the_corrected_reference_transform_reads_a_multi_ion_polarity() {
-    let ions = ion_declarations(&[("iam", "1am1P"), ("idma", "1dma1P")]);
+    let ions = ion_declarations(&[("iam", "1am1H"), ("idma", "1dma1H")]);
     let references = corrected_electronic_references(&[
         ("am", -50.0),
         ("dma", -40.0),

@@ -342,24 +342,25 @@ count := digit+                    (ASCII digits, value 1 to 4 294 967 295)
 code  := letter+                   (ASCII letters, either case)
 ```
 
-- Exactly one proton marker kind appears: `P` for added protons (the
-  ion's polarity is positive) or `H` for removed protons (the ion's
+- Exactly one proton marker kind appears: `H` for added protons (the
+  ion's polarity is positive) or `R` for removed protons (the ion's
   polarity is negative). Pairs whose code is the marker sum into the
-  ion's proton count, which is at least 1. A TOKEN containing both `P`
-  and `H`, or neither, is a usage error (exit 2).
+  ion's proton count, which is at least 1. A TOKEN containing both `H`
+  and `R`, or neither, is a usage error (exit 2).
 - All other pairs name the ion's neutral molecules; repeated neutral
-  codes sum. The markers are exactly the uppercase single letters `P` and
-  `H`: a lowercase `p` or `h`, or any longer code, is an ordinary neutral
-  code. `P` and `H` are reserved and never name neutral molecules in a
-  TOKEN. A count of zero, a count beyond `u32::MAX`, an empty pair, a
-  non-letter code, or a hyphenated label makes the TOKEN invalid (usage
-  error).
-- A TOKEN may contain only the marker and its count: `1P` is a free
-  proton, `2H` a doubly removed proton. Such an ion has no neutral
+  codes sum. The markers are exactly the uppercase single letters `H` and
+  `R`: a lowercase `h` or `r`, or any longer code, is an ordinary neutral
+  code. `H` and `R` are reserved and never name neutral molecules in a
+  TOKEN; every other code, including uppercase `P`, is an ordinary
+  neutral code. A count of zero, a count beyond `u32::MAX`, an empty
+  pair, a non-letter code, or a hyphenated label makes the TOKEN invalid
+  (usage error).
+- A TOKEN may contain only the marker and its count: `1H` is a free
+  proton, `2R` a doubly removed proton. Such an ion has no neutral
   parent.
-- Examples: `--ion iam 1am1P` is ammonium, `--ion isa 1sa1H` is
-  bisulfate, `--ion p 1P` maps a stored free-proton code to ACDC's `P`,
-  and `--ion iisa 1sa2H` is sulfate (two removed protons); the record
+- Examples: `--ion iam 1am1H` is ammonium, `--ion isa 1sa1R` is
+  bisulfate, `--ion p 1H` maps a stored free-proton code to ACDC's `H`,
+  and `--ion iisa 1sa2R` is sulfate (two removed protons); the record
   name is `1iisa`, so the declaration's CODE is `iisa`.
 
 Each `--ion` spec's CODE is a non-empty letter-only component code and is
@@ -371,7 +372,7 @@ declared ion code is a usage error.
 ### Reference Ions and Values <!-- rq-d32961c8 -->
 
 For each polarity, the **first** `--ion` spec with that marker
-(`P` positive, `H` negative) in command order names that polarity's
+(`H` positive, `R` negative) in command order names that polarity's
 **reference ion**; declaration order decides, never the sort. An ion
 code whose polarity has exactly one declared ion code is its own
 reference.
@@ -381,26 +382,26 @@ and the matching corrected levels on the corrected section — let
 `ref_L(code)` be that code's monomer reference at L under the run's
 existing sort-based selection (Monomer References). For a declared ion
 code C whose TOKEN has neutral counts N_C = {X: n_X} and proton count
-p_C, and for the polarity's reference ion R with neutral counts N_R and
-proton count p_R:
+p_C, and for the polarity's reference ion I with neutral counts N_I and
+proton count p_I:
 
 - The **reference chemical potential per proton** is
 
-  μ_L = ( ref_L(R) − Σ_{X ∈ N_R} n_X · ref_L(X) ) / p_R,
+  μ_L = ( ref_L(I) − Σ_{X ∈ N_I} n_X · ref_L(X) ) / p_I,
 
-  with the sum taken as 0 when N_R is empty.
+  with the sum taken as 0 when N_I is empty.
 - The ion code's **effective reference** is
 
   eff_L(C) = Σ_{X ∈ N_C} n_X · ref_L(X) + p_C · μ_L.
 
-- The reference ion itself always uses eff_L(R) = ref_L(R): its own
+- The reference ion itself always uses eff_L(I) = ref_L(I): its own
   monomer row prints exactly 0 at every defined level. The formula above
-  gives the same value whenever R's neutral parents are present.
+  gives the same value whenever I's neutral parents are present.
 - When a polarity has exactly one declared ion code C, eff_L(C) =
   ref_L(C) directly: the ion is its own reference and **no neutral
   parent records are needed**. A set of only `isa` records therefore
-  works with `--ion isa 1sa1H` and no `sa` monomer, and `2isa` prints as
-  `2sa2H`.
+  works with `--ion isa 1sa1R` and no `sa` monomer, and `2isa` prints as
+  `2sa2R`.
 
 For a record, every declared ion code contributes its effective
 reference instead of its ordinary monomer reference; undeclared codes
@@ -452,7 +453,7 @@ For display, each declared ion code C with count q in a record's
 `components` contributes q·N_C neutral counts and q·p_C marker protons.
 The resulting **ACDC composition token** lists its neutral codes
 alphabetically, each as `{count}{code}`, then the removed-proton total
-as `{count}H` when non-zero, then the added-proton total as `{count}P`
+as `{count}R` when non-zero, then the added-proton total as `{count}H`
 when non-zero. Undeclared codes stay as their ordinary `{count}{code}`
 pairs in the neutral part. Records without components or with an empty
 map remain `-`.
@@ -466,9 +467,9 @@ map remain `-`.
   population pooling, hydration section names, and every stored record
   keep the raw `components` map. To select an ion record, query its
   stored code (`--extract 1isa`), not its ACDC spelling.
-- Examples: `1iam` → `1am1P`; `2isa` → `2sa2H`; `1isa1sa` → `2sa1H`;
-  `1iam1x` (with `x` undeclared) → `1am1x1P`; `2isa1iam` →
-  `1am2sa2H1P`.
+- Examples: `1iam` → `1am1H`; `2isa` → `2sa2R`; `1isa1sa` → `2sa1R`;
+  `1iam1x` (with `x` undeclared) → `1am1x1H`; `2isa1iam` →
+  `1am2sa2R1H`.
 
 ## Feature API <!-- rq-e814b912 -->
 
@@ -509,10 +510,10 @@ map remain `-`.
   `concs: ConcConditions`, `ions: IonDeclarations`, `unit: Unit`,
   `bavg: bool`, and `sort: SortKey`. `Default` is the standard state, no
   ion declarations, hartree, no collapse, and the `el` sort.
-- `ProtonKind` — the polarity of an ion token: `Added` for the `P` <!-- rq-06569a42 -->
-  marker, `Removed` for the `H` marker.
+- `ProtonKind` — the polarity of an ion token: `Added` for the `H` <!-- rq-06569a42 -->
+  marker, `Removed` for the `R` marker.
 - `IonToken` — a parsed TOKEN: `neutral: Components` (the non-marker <!-- rq-81af40f0 -->
-  pairs; empty for a bare `P` or `2H`), `protons: u32`, and
+  pairs; empty for a bare `1H` or `2R`), `protons: u32`, and
   `kind: ProtonKind`.
 - `IonSpec` — one `--ion` occurrence: `code: String` and <!-- rq-fcd56d7e -->
   `token: IonToken`.
@@ -616,7 +617,7 @@ map remain `-`.
 - `acdc_composition_token(components: Option<&Components>, ions: &IonDeclarations) -> Option<String>` <!-- rq-c19ab727 -->
   — the ACDC display token of ACDC Names: substitute each declared ion
   code with its TOKEN times the code's count, sort neutral pairs
-  alphabetically, append the `H` and then the `P` totals; `None` for
+  alphabetically, append the `R` and then the `H` totals; `None` for
   absent or empty components. With empty declarations it equals
   `composition_token`.
 - `acdc_monomer_references(references: &MonomerReferences, ions: &IonDeclarations) -> MonomerReferences` <!-- rq-ae446bcb -->
@@ -710,7 +711,7 @@ map remain `-`.
 - Automatic ion detection from `charge`, from the component code
   spelling, or from chemistry tables, and more than one reference ion per
   polarity: reference ions come from the declaration order of `--ion`.
-- Charged species beyond the `P` and `H` markers — electrons, generic
+- Charged species beyond the `H` and `R` markers — electrons, generic
   charger ions, or ACDC cluster-set and ion-neutral collision data — and
   per-record reference overrides for ions.
 
@@ -1302,17 +1303,17 @@ Feature: Formation energies from monomer references
 
   @rq-1560f041
   Scenario: An ion token parses into neutral molecules and added protons
-    When parse_acdc_token("1am1P") is called
+    When parse_acdc_token("1am1H") is called
     Then it returns neutral am = 1 and 1 proton of the Added kind
 
   @rq-32cc4472
   Scenario: An ion token parses removed protons
-    When parse_acdc_token("2sa2H") is called
+    When parse_acdc_token("2sa2R") is called
     Then it returns neutral sa = 2 and 2 protons of the Removed kind
 
   @rq-6bccfd36
   Scenario: A bare proton token is valid
-    When parse_acdc_token("1P") is called
+    When parse_acdc_token("1H") is called
     Then it returns no neutral molecules and 1 proton of the Added kind
 
   @rq-b2a7d478
@@ -1321,146 +1322,146 @@ Feature: Formation energies from monomer references
     Then it returns an IonTokenError
 
   @rq-5b7a95ea
-  Scenario: A token mixing P and H is invalid
-    When parse_acdc_token("1sa1H1P") is called
+  Scenario: A token mixing H and R is invalid
+    When parse_acdc_token("1sa1H1R") is called
     Then it returns an IonTokenError
 
   @rq-3a4da0c5
   Scenario: A token with a hyphenated label is invalid
-    When parse_acdc_token("1sa1H-1conf") is called
+    When parse_acdc_token("1sa1R-1conf") is called
     Then it returns an IonTokenError
 
   @rq-0f165990
   Scenario: A duplicate --ion code is a usage error
     Given a database with an iam monomer
-    When CJKQC is invoked with the database and "--formation --ion iam 1am1P --ion iam 1am1P" and no --out
+    When CJKQC is invoked with the database and "--formation --ion iam 1am1H --ion iam 1am1H" and no --out
     Then the exit code is 2
 
   @rq-a91db93c
   Scenario: A token whose neutral part names a declared ion code is a usage error
     Given a database with an iam monomer
-    When CJKQC is invoked with the database and "--formation --ion iam 1am1P --ion x 1iam1P" and no --out
+    When CJKQC is invoked with the database and "--formation --ion iam 1am1H --ion x 1iam1H" and no --out
     Then the exit code is 2
 
   @rq-d04d9704
   Scenario: --ion with --conc is a usage error
     Given a database with an iam monomer and an am monomer
-    When CJKQC is invoked with the database and "--formation --ion iam 1am1P --conc am 100ppt" and no --out
+    When CJKQC is invoked with the database and "--formation --ion iam 1am1H --conc am 100ppt" and no --out
     Then the exit code is 2
 
   @rq-9a671beb
   Scenario: --ion with a hydration flag is a usage error
     Given a database with an iam monomer and an am monomer
-    When CJKQC is invoked with the database and "--formation --ion iam 1am1P --hydration" and no --out
+    When CJKQC is invoked with the database and "--formation --ion iam 1am1H --hydration" and no --out
     Then the exit code is 2
 
   @rq-5ef9c329
   Scenario: --ion alone is not a visible outcome
-    When CJKQC is invoked with a database and "--ion iam 1am1P" and no --out and no print flag
+    When CJKQC is invoked with a database and "--ion iam 1am1H" and no --out and no print flag
     Then the exit code is 2
 
   @rq-be4cce98
   Scenario: --name prints the ACDC token of a declared ion
     Given a database with one ok record with components iam = 1
-    When CJKQC is invoked with the database, "--name --ion iam 1am1P" and no --out
-    Then the name cell prints 1am1P
+    When CJKQC is invoked with the database, "--name --ion iam 1am1H" and no --out
+    Then the name cell prints 1am1H
 
   @rq-35eab7ec
   Scenario: The ACDC token multiplies the ion count
     Given a database with one ok record with components isa = 2
-    When CJKQC is invoked with the database, "--name --ion isa 1sa1H" and no --out
-    Then the name cell prints 2sa2H
+    When CJKQC is invoked with the database, "--name --ion isa 1sa1R" and no --out
+    Then the name cell prints 2sa2R
 
   @rq-8cfefe27
   Scenario: The ACDC token combines an ion with explicit neutral parents
     Given a database with one ok record with components isa = 1 and sa = 1
-    When CJKQC is invoked with the database, "--name --ion isa 1sa1H" and no --out
-    Then the name cell prints 2sa1H
+    When CJKQC is invoked with the database, "--name --ion isa 1sa1R" and no --out
+    Then the name cell prints 2sa1R
 
   @rq-77c8e134
   Scenario: Undeclared codes stay in the ACDC token
     Given a database with one ok record with components iam = 1 and x = 1
-    When CJKQC is invoked with the database, "--name --ion iam 1am1P" and no --out
-    Then the name cell prints 1am1x1P
+    When CJKQC is invoked with the database, "--name --ion iam 1am1H" and no --out
+    Then the name cell prints 1am1x1H
 
   @rq-e09d20d7
   Scenario: --components keeps the raw ion code
     Given a database with one ok record with components iam = 1
-    When CJKQC is invoked with the database, "--components --name --ion iam 1am1P" and no --out
+    When CJKQC is invoked with the database, "--components --name --ion iam 1am1H" and no --out
     Then the components cell prints 1iam
-    And the name cell prints 1am1P
+    And the name cell prints 1am1H
 
   @rq-ffda800e
   Scenario: --extract matches the stored ion code, not the ACDC spelling
     Given a database with a 1isa record and a 1sa record
-    When CJKQC is invoked with the database, "--extract 1isa --name --ion isa 1sa1H" and no --out
-    Then only the 1isa row prints, with the name 1sa1H
+    When CJKQC is invoked with the database, "--extract 1isa --name --ion isa 1sa1R" and no --out
+    Then only the 1isa row prints, with the name 1sa1R
 
   @rq-eecbf103
   Scenario: A lone ion code is its own reference without neutral parents
     Given a database with a 1isa monomer and a 2isa record and no sa monomer
-    When CJKQC is invoked with the database, "--formation --ion isa 1sa1H" and no --out
+    When CJKQC is invoked with the database, "--formation --ion isa 1sa1R" and no --out
     Then the 1isa row prints 0 at every level
     And the 2isa row prints a defined formation value
 
   @rq-a8c9d487
   Scenario: The first declared positive ion is the zero point
     Given a database with am, dma, iam, and idma monomers whose energies define the proton-transfer energies
-    When CJKQC is invoked with the database, "--formation --ion iam 1am1P --ion idma 1dma1P" and no --out
+    When CJKQC is invoked with the database, "--formation --ion iam 1am1H --ion idma 1dma1H" and no --out
     Then the 1iam row prints 0 at every level
     And the 1idma row's formation energy is F(idma) - F(dma) - F(iam) + F(am)
 
   @rq-38ba7c86
   Scenario: Declaration order, not sort, chooses the zero point
     Given a database with am, dma, iam, and idma monomers
-    When CJKQC is invoked with the database, "--formation --sort g --ion idma 1dma1P --ion iam 1am1P" and no --out
+    When CJKQC is invoked with the database, "--formation --sort g --ion idma 1dma1H --ion iam 1am1H" and no --out
     Then the 1idma row prints 0 at every level
     And the 1iam row's formation energy is F(iam) - F(am) - F(idma) + F(dma)
 
   @rq-9df91500
   Scenario: A missing reference ion monomer is a usage error
     Given a database with an am monomer and no iam monomer
-    When CJKQC is invoked with the database, "--formation --ion iam 1am1P" and no --out
+    When CJKQC is invoked with the database, "--formation --ion iam 1am1H" and no --out
     Then the exit code is 2
 
   @rq-45390ea2
   Scenario: A missing neutral parent leaves non-reference ions undefined
     Given a database with iam and idma monomers and a dma monomer but no am monomer
-    When CJKQC is invoked with the database, "--formation --ion iam 1am1P --ion idma 1dma1P" and no --out
+    When CJKQC is invoked with the database, "--formation --ion iam 1am1H --ion idma 1dma1H" and no --out
     Then the 1iam row prints 0 at every level
     And the 1idma row shows - for every level
 
   @rq-33f96f23
   Scenario: Multiply charged ions scale the reference potential
     Given a database with iisa, isa, and sa monomers
-    When CJKQC is invoked with the database, "--formation --ion isa 1sa1H --ion iisa 1sa2H" and no --out
+    When CJKQC is invoked with the database, "--formation --ion isa 1sa1R --ion iisa 1sa2R" and no --out
     Then the 1isa row prints 0 at every level
     And the 1iisa row's formation energy is F(iisa) - 2*F(isa) + F(sa)
 
   @rq-d7b92272
   Scenario: The corrected ion section uses corrected references
     Given a corrected 1isa monomer and a corrected 2isa record and no sa monomer
-    When CJKQC is invoked with the database, "--formation-corr --ion isa 1sa1H" and no --out
+    When CJKQC is invoked with the database, "--formation-corr --ion isa 1sa1R" and no --out
     Then the 1isa corrected row prints 0 at every level
     And the 2isa corrected row prints a defined value
 
   @rq-8f47a00f
   Scenario: --bavg with --ion uses the ensemble references
     Given a database with two am conformers, an iam monomer, and a 2iam record
-    When CJKQC is invoked with the database, "--formation --bavg --ion iam 1am1P" and no --out
+    When CJKQC is invoked with the database, "--formation --bavg --ion iam 1am1H" and no --out
     Then the 1am ensemble row prints 0 at every level
     And the 1iam ensemble row prints 0 at every level
 
   @rq-f619cd22
   Scenario: --cnt alone with --ion is an accepted no-op
     Given a database with a 1isa monomer and a 2isa record and no sa monomer
-    When the same database is run with "--formation --ion isa 1sa1H" and with "--formation --cnt --ion isa 1sa1H"
+    When the same database is run with "--formation --ion isa 1sa1R" and with "--formation --cnt --ion isa 1sa1R"
     Then the two runs' formation sections are identical
 
   @rq-a5b9c56a
   Scenario: --ion with only --name does not require a reference monomer
     Given a database with one ok record with components iam = 1 and sa = 1
-    When CJKQC is invoked with the database, "--name --ion iam 1am1P" and no --out
-    Then the name cell prints 1am1sa1P
+    When CJKQC is invoked with the database, "--name --ion iam 1am1H" and no --out
+    Then the name cell prints 1am1sa1H
     And the exit code is 0
 ```

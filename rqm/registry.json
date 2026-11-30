@@ -328,7 +328,7 @@
     "type": "section"
   },
   "rq-06569a42": {
-    "decl": "- `ProtonKind` — the polarity of an ion token: `Added` for the `P`",
+    "decl": "- `ProtonKind` — the polarity of an ion token: `Added` for the `H`",
     "file": "formation",
     "refs": [
       {
@@ -933,6 +933,10 @@
     "refs": [
       {
         "file": "src/ions.rs",
+        "kind": "code"
+      },
+      {
+        "file": "tests/formation.rs",
         "kind": "code"
       }
     ],
@@ -5815,7 +5819,7 @@
     "type": "scenario"
   },
   "rq-5b7a95ea": {
-    "decl": "Scenario: A token mixing P and H is invalid",
+    "decl": "Scenario: A token mixing H and R is invalid",
     "file": "formation",
     "refs": [
       {
@@ -5823,7 +5827,7 @@
         "kind": "code"
       }
     ],
-    "title": "A token mixing P and H is invalid",
+    "title": "A token mixing H and R is invalid",
     "type": "scenario"
   },
   "rq-5b9c015a": {
@@ -12329,6 +12333,10 @@
     "refs": [
       {
         "file": "src/ions.rs",
+        "kind": "code"
+      },
+      {
+        "file": "tests/formation.rs",
         "kind": "code"
       }
     ],

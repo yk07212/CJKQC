@@ -11,22 +11,22 @@ use std::fmt;
 
 use crate::record::Components;
 
-/// The polarity an ion token declares: `Added` for the `P` marker, a
-/// positive ion, and `Removed` for the `H` marker, a negative ion
+/// The polarity an ion token declares: `Added` for the `H` marker, a
+/// positive ion, and `Removed` for the `R` marker, a negative ion
 /// (`rqm/formation.md` Ion Tokens).
 ///
 /// (rq-06569a42)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ProtonKind {
-    /// Added protons, the `P` marker.
+    /// Added protons, the `H` marker.
     Added,
-    /// Removed protons, the `H` marker.
+    /// Removed protons, the `R` marker.
     Removed,
 }
 
 /// A parsed ACDC ion token: the neutral molecules plus added or removed
 /// protons (`rqm/formation.md` Ion Tokens). `neutral` is empty for a bare
-/// `1P` or `2H`.
+/// `1H` or `2R`.
 ///
 /// (rq-81af40f0)
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -93,9 +93,9 @@ pub enum IonTokenError {
     NonLetterCode,
     /// The token contains a hyphen and therefore a label.
     LabelNotAllowed,
-    /// No `P` or `H` marker appears.
+    /// No `H` or `R` marker appears.
     NoProtonMarker,
-    /// Both `P` and `H` markers appear.
+    /// Both `H` and `R` markers appear.
     MixedProtonMarkers,
 }
 
@@ -107,9 +107,9 @@ impl fmt::Display for IonTokenError {
             IonTokenError::BadCount => write!(f, "a count is missing, zero, or too large"),
             IonTokenError::NonLetterCode => write!(f, "a composition pair has no letter code"),
             IonTokenError::LabelNotAllowed => write!(f, "a token cannot carry a hyphenated label"),
-            IonTokenError::NoProtonMarker => write!(f, "a token needs a P or H proton marker"),
+            IonTokenError::NoProtonMarker => write!(f, "a token needs an H or R proton marker"),
             IonTokenError::MixedProtonMarkers => {
-                write!(f, "a token cannot mix the P and H proton markers")
+                write!(f, "a token cannot mix the H and R proton markers")
             }
         }
     }
@@ -154,9 +154,9 @@ impl fmt::Display for IonDeclarationError {
 impl std::error::Error for IonDeclarationError {}
 
 /// Parses an ACDC ion TOKEN (`rqm/formation.md` Ion Tokens): count-code
-/// pairs with exactly one proton marker kind, `P` (added) or `H`
+/// pairs with exactly one proton marker kind, `H` (added) or `R`
 /// (removed), and no label. Repeated neutral codes and repeated marker
-/// pairs sum. A bare `1P` or `2H` is valid and has no neutral molecules.
+/// pairs sum. A bare `1H` or `2R` is valid and has no neutral molecules.
 ///
 /// (rq-0fd47d97)
 pub fn parse_acdc_token(text: &str) -> Result<IonToken, IonTokenError> {
@@ -194,8 +194,8 @@ pub fn parse_acdc_token(text: &str) -> Result<IonToken, IonTokenError> {
         }
         let code = &text[code_start..cursor];
         match code {
-            "P" | "H" => {
-                let marker_kind = if code == "P" {
+            "H" | "R" => {
+                let marker_kind = if code == "H" {
                     ProtonKind::Added
                 } else {
                     ProtonKind::Removed
@@ -247,8 +247,8 @@ pub fn validate_ion_declarations(ions: &IonDeclarations) -> Result<(), IonDeclar
 
 /// The ACDC display token of ACDC Names: each declared ion code is replaced
 /// by its TOKEN times the code's count, neutral pairs print alphabetically,
-/// then the removed-proton total as `{n}H` and the added-proton total as
-/// `{n}P`. `None` for absent or empty components. With empty declarations
+/// then the removed-proton total as `{n}R` and the added-proton total as
+/// `{n}H`. `None` for absent or empty components. With empty declarations
 /// it prints the same pairs as the ordinary composition token.
 ///
 /// (rq-c19ab727)
@@ -284,10 +284,10 @@ pub fn acdc_composition_token(
         token.push_str(&format!("{count}{code}"));
     }
     if removed > 0 {
-        token.push_str(&format!("{removed}H"));
+        token.push_str(&format!("{removed}R"));
     }
     if added > 0 {
-        token.push_str(&format!("{added}P"));
+        token.push_str(&format!("{added}H"));
     }
     Some(token)
 }
