@@ -23,6 +23,8 @@
 #   * JKCS3_run checks/writes JSONL collections where it used to write PKL
 #   * JKCS3_run extracts JSONL structures on the compute nodes, not the frontend
 #   * hot per-file loops use shell arithmetic instead of forking bc
+#   * JKxyz2minp accepts lower-case memory units (e.g. 4000mb) without bc
+#   * MRCC stderr joins stdout instead of truncating the output file
 #   * JKCS4_collect and JKcollect use CJKQC + JSONL instead of the bundled JKQC
 #   * patches a helper function that carries ABC/CREST energies into the records
 #
@@ -34,7 +36,7 @@
 set -euo pipefail
 
 usage() {
-  sed -n '3,32p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '3,34p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 DRY_RUN=0
@@ -112,6 +114,7 @@ my $JKCS4 = "$JKCS_DIR/JKCSx/JKCS4_collect";
 my $EXPLORE = "$JKCS_DIR/JKCSx/JKCS2_explore";
 my $JKCOLLECT = "$JKCS_DIR/TOOLS/SCRIPTS/JKcollect";
 my $JSONL_HELPER = "$JKCS_DIR/TOOLS/SCRIPTS/JKjsonl_records.py";
+my $JKXYZ2MINP = "$JKCS_DIR/TOOLS/MANIPULATE/JKxyz2minp";
 
 for my $path ($USERSETUP, $JKCS3, $JKCS4, $EXPLORE, $JKCOLLECT) {
     die "error: required file is missing: $path\n" unless -f $path;
@@ -195,6 +198,58 @@ sub patch_variants {
         print "  skip   $label (already applied)\n";
     } else {
         print "  skip   $label (pattern not present)\n";
+    }
+}
+
+sub patch_jkxyz2minp {
+    my ($path) = @_;
+    if (!-f $path) {
+        print "  skip   MRCC xyz->MINP helper (JKxyz2minp not found)\n";
+        return;
+    }
+
+    my $text = slurp($path);
+    my $changed = 0;
+
+    my $geometry = 'NAtoms2=$((NAtoms + 2))';
+    if (index($text, $geometry) < 0) {
+        my $count = ($text =~ s/^NAtoms2=.*\bbc\b.*$/$geometry/mg);
+        if ($count) {
+            $changed = 1;
+            print $DRY_RUN ? "  would  MRCC geometry count uses shell arithmetic\n"
+                           : "  patch  MRCC geometry count uses shell arithmetic\n";
+        }
+    }
+
+    my $memory = <<'NEW';
+#MEMORY handling (case-insensitive; no bc fork)
+Qmem_lc=${Qmem,,}
+case "$Qmem_lc" in
+  *mb) l=$(awk -v m="${Qmem%[mM][bB]}" -v c="$Qcpu" 'BEGIN { printf "%d", (m/1024)*c*0.90 }') ;;
+  *tb) l=$(awk -v m="${Qmem%[tT][bB]}" -v c="$Qcpu" 'BEGIN { printf "%d", (m*1024)*c*0.90 }') ;;
+  *gb) l=$(awk -v m="${Qmem%[gG][bB]}" -v c="$Qcpu" 'BEGIN { printf "%d", m*c*0.90 }') ;;
+  *)   l=$(awk -v m="$Qmem" -v c="$Qcpu" 'BEGIN { printf "%d", m*c*0.90 }') ;;
+esac
+echo "mem=${l}GB" >> MINP
+NEW
+    chomp $memory;
+
+    if (index($text, '#MEMORY handling (case-insensitive') < 0) {
+        if ($text =~ /\n#MEMORY handling\n.*?\necho "mem=\$\{l\}GB" >> MINP\n/s) {
+            my ($start, $end) = ($-[0], $+[0]);
+            $text = substr($text, 0, $start)
+                . "\n" . $memory . "\n"
+                . substr($text, $end);
+            $changed = 1;
+            print $DRY_RUN ? "  would  MRCC memory units are case-insensitive\n"
+                           : "  patch  MRCC memory units are case-insensitive\n";
+        }
+    }
+
+    if ($changed) {
+        spew($path, $text);
+    } else {
+        print "  skip   MRCC xyz->MINP helper (already applied or pattern not present)\n";
     }
 }
 
@@ -575,6 +630,13 @@ $new = <<'NEW';
   fi
 NEW
 patch($USERSETUP, $old, $new, 'CREST failure leaves no partial collection');
+
+patch_variants($USERSETUP,
+    ['dmrcc > $DIR/$output 2> $DIR/$output'],
+    'dmrcc > $DIR/$output 2>&1',
+    'MRCC stderr joins stdout instead of truncating output', 1);
+
+patch_jkxyz2minp($JKXYZ2MINP);
 
 $old = 'addexploded=" -cut rg 50"';
 $new = 'addexploded=" --cut rg 50"';
