@@ -106,7 +106,7 @@ pub use hydration::{
 pub use filter::{
     apply_filters, extract_matches, parse_extract_query, print_table, property_value, CmpOp,
     Column, Cutoff, ExtractError, ExtractMode, ExtractPattern, FilterError, FilterOutcome,
-    FilterSpec, Grouping, Mode, Property, SortKey, Unit, Wildcard,
+    FilterSpec, Grouping, Mode, Property, SortKey, StatusSelection, Unit, Wildcard,
 };
 
 // rq-eff8dce8 overwrite confirmation surface (rqm/collection.md)

@@ -4,7 +4,8 @@
 
 use compiled_jkqc::filter::{
     apply_filters, extract_matches, parse_extract_query, print_table, property_value, CmpOp,
-    Column, Cutoff, ExtractMode, FilterSpec, Grouping, Mode, Property, SortKey, Unit,
+    Column, Cutoff, ExtractMode, FilterSpec, Grouping, Mode, Property, SortKey, StatusSelection,
+    Unit,
 };
 use compiled_jkqc::thermo::{ThermoConditions, ThermoMemo};
 use compiled_jkqc::{Components, Geometry, Record, RecordStatus, UniqKey, UniqMetric, UniqMode};
@@ -428,6 +429,33 @@ fn apply_filters_drops_non_ok_records() {
     failed.error = Some("boom".to_string());
     let spec = FilterSpec::default();
     assert_eq!(names(&run(&[failed], &spec)), Vec::<String>::new());
+}
+
+#[test] // rq-adf957ac rq-037cddc0
+fn status_selection_uses_status_frequency_and_gibbs() {
+    let mut failed = record("failed", None, None);
+    failed.status = RecordStatus::Failed;
+    failed.error = Some("boom".to_string());
+    let mut truncated = record("truncated", Some(-1.5), None);
+    truncated.status = RecordStatus::Truncated;
+    let mut imaginary = record("imaginary", Some(0.0), None);
+    imaginary.vibrational_frequencies = Some(vec![-120.0, 400.0]);
+    let bare = record("bare", Some(0.0), None);
+    let healthy = gibbs_record("healthy", -1.0, None);
+    let records = vec![failed, truncated, imaginary, bare, healthy];
+    let unfinished = FilterSpec {
+        status_selection: StatusSelection::Unfinished,
+        ..FilterSpec::default()
+    };
+    assert_eq!(names(&run(&records, &unfinished)), ["failed", "truncated"]);
+    let restart = FilterSpec {
+        status_selection: StatusSelection::ForRestart,
+        ..FilterSpec::default()
+    };
+    assert_eq!(
+        names(&run(&records, &restart)),
+        ["failed", "truncated", "imaginary", "bare"]
+    );
 }
 
 #[test] // rq-d1cfac2d rq-b21ce0b5

@@ -13,7 +13,7 @@ The steps always run in this fixed order, each within the current composition
 groups:
 
 \begin{enumerate}
-  \item drop records whose status is not \fld{ok};
+  \item select records by status: by default, keep only \fld{ok} records;
   \item rename component codes with \flg{--rename}, in the order the flags were
         given;
   \item \flg{--extract} or \flg{--nextract};
@@ -28,13 +28,62 @@ groups:
   \item \flg{--shuffle}.
 \end{enumerate}
 
-The non-\fld{ok} count is reported as a warning:
-\texttt{excluded <k> records with status failed or truncated}.
+By default, the number of non-\fld{ok} records removed by the first step is
+reported as a warning:
+\texttt{excluded <k> records with status failed or truncated}. This warning is
+not printed when you select the statuses yourself with \flg{--unfinished} or
+\flg{--for-restart} (Section~\ref{sec:status-selection}).
 
 When \flg{--uniq} is used with a list of properties, or when \flg{--select}
 or \flg{--arbalign} is used, and no \flg{--sort} is given, the records are
 first sorted by \fld{el} ascending. \flg{--uniq dup} does not trigger this
 automatic sort.
+
+\subsection{Selecting unfinished or restart-worthy records}\label{sec:status-selection}
+
+A normal filtering run keeps only records whose status is \fld{ok}. Two flags
+replace that default and let you keep records that need attention. They are
+filtering steps, so they combine with \flg{--out} and with the print flags, and
+they happen before every other filtering step.
+
+\begin{description}
+  \item[\flg{--unfinished}] Keep only records whose status is \fld{failed} or
+        \fld{truncated}. Use this to collect the jobs that did not finish.
+  \item[\flg{--for-restart}] Keep every record that is worth rerunning: a
+        record whose status is \fld{failed} or \fld{truncated}, a record whose
+        lowest stored frequency \fld{lf} is negative, or a record whose Gibbs
+        free energy is not defined at the run's conditions. A Gibbs free
+        energy that is missing or not usable is shown as a dash in the
+        \fld{g} column.
+\end{description}
+
+The two flags cannot be used together. Each one keeps the original status and
+the stored values of every record it selects, so a failed or truncated record
+can still be printed with whatever values were saved from its output file.
+The conditions used by \flg{--for-restart} are alternatives: a record is kept
+when any one of them applies, not only when all of them apply. The Gibbs free
+energy test uses the run's temperature and frequency settings, including
+\flg{--makereal} and \flg{--ignoreimag}; the \fld{lf} column itself always
+shows the raw stored frequency.
+
+For example, write the jobs that did not finish to their own database:
+
+\begin{verbatim}
+CJKQC db.jsonl --unfinished --filename --status --out unfinished.jsonl
+\end{verbatim}
+
+Write every record that may need a new calculation, including failed or
+truncated jobs and \fld{ok} jobs with an imaginary mode or no usable Gibbs
+free energy:
+
+\begin{verbatim}
+CJKQC db.jsonl --for-restart --filename --lf --g --out restart.jsonl
+\end{verbatim}
+
+When either flag is used, records that do not match the selection are left
+out on purpose, so the usual ``excluded'' warning is not printed. Later
+filtering steps, such as \flg{--extract} or a cutoff, still apply to the
+selected records in the normal order.
 
 \subsection{Grouping}\label{sec:grouping}
 
@@ -77,9 +126,8 @@ The rename applies to every record that has a stored composition:
 Renaming changes the stored composition, not the record's file name or source
 path. The \fld{filename} column still prints the original file stem, while the
 \fld{name} and \fld{components} columns and all composition groups show the new
-composition. Because renaming is the first filtering step after failed records
-are dropped, later steps such as \flg{--extract} and relative cutoffs work with
-the new codes.
+composition. Because renaming runs after the status selection, later steps such
+as \flg{--extract} and relative cutoffs work with the new codes.
 
 \subsection{Extracting compositions}\label{sec:extract}
 

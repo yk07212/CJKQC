@@ -675,6 +675,36 @@ fn database_in(dir: &TempDir, lines: &[String]) -> String {
     path.to_string_lossy().into_owned()
 }
 
+/// A record line with optional thermochemistry inputs: the water-like
+/// geometry is nonlinear, so positive frequencies above the participation
+/// threshold define Gibbs free energy, while a missing geometry leaves it
+/// undefined.
+fn record_line(
+    name: &str,
+    status: RecordStatus,
+    energy: Option<f64>,
+    frequencies: Option<&[f64]>,
+    with_geometry: bool,
+) -> String {
+    let mut record = Record {
+        name: Some(name.to_string()),
+        status,
+        electronic_energy: energy,
+        vibrational_frequencies: frequencies.map(|values| values.to_vec()),
+        ..Record::default()
+    };
+    if with_geometry {
+        record.geometry = Some(Geometry {
+            symbols: vec!["O".to_string(), "H".to_string(), "H".to_string()],
+            coordinates: vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.9572, 0.9259, 0.0, -0.2423],
+        });
+    }
+    if status == RecordStatus::Failed {
+        record.error = Some("boom".to_string());
+    }
+    serde_json::to_string(&record).expect("serialization")
+}
+
 #[test] // rq-b73d0021
 fn extract_selects_the_exact_composition() {
     let dir = temp_dir();
@@ -760,6 +790,236 @@ fn non_ok_records_are_excluded_and_counted() {
         "{}",
         stderr(&run)
     );
+}
+
+#[test] // rq-69250387
+fn unfinished_keeps_only_failed_and_truncated_records() {
+    let dir = temp_dir();
+    let db = database_in(
+        &dir,
+        &[
+            record_line("ok", RecordStatus::Ok, Some(-1.0), None, false),
+            record_line("failed", RecordStatus::Failed, None, None, false),
+            record_line(
+                "truncated",
+                RecordStatus::Truncated,
+                Some(-2.0),
+                None,
+                false,
+            ),
+        ],
+    );
+    let run = cjkqc(&[&db, "--unfinished", "--status", "--filename"]);
+    assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
+    let text = stdout(&run);
+    let table = rows(&text);
+    assert_eq!(table[0], ["filename", "status"]);
+    assert_eq!(table[1], ["failed", "failed"]);
+    assert_eq!(table[2], ["truncated", "truncated"]);
+    assert_eq!(table.len(), 3);
+}
+
+#[test] // rq-08cf3ae9
+fn unfinished_writes_selected_records_with_status_preserved() {
+    let dir = temp_dir();
+    let db = database_in(
+        &dir,
+        &[
+            record_line("ok", RecordStatus::Ok, Some(-1.0), None, false),
+            record_line(
+                "truncated",
+                RecordStatus::Truncated,
+                Some(-2.0),
+                None,
+                false,
+            ),
+        ],
+    );
+    let out = dir.join("unfinished.jsonl");
+    let out_text = out.to_string_lossy().into_owned();
+    let run = cjkqc(&[&db, "--unfinished", "--out", &out_text]);
+    assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
+    let written = loaded(&out);
+    assert_eq!(written.len(), 1);
+    assert_eq!(written[0].name.as_deref(), Some("truncated"));
+    assert_eq!(written[0].status, RecordStatus::Truncated);
+    assert!(
+        stdout(&run).contains("filtered 1 records into"),
+        "{}",
+        stdout(&run)
+    );
+}
+
+#[test] // rq-47277ed0
+fn a_status_selector_suppresses_the_implicit_exclusion_warning() {
+    let dir = temp_dir();
+    let db = database_in(
+        &dir,
+        &[
+            record_line("ok", RecordStatus::Ok, Some(-1.0), None, false),
+            record_line("failed", RecordStatus::Failed, None, None, false),
+        ],
+    );
+    let run = cjkqc(&[&db, "--unfinished", "--filename"]);
+    assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
+    assert!(!stderr(&run).contains("excluded"), "{}", stderr(&run));
+}
+
+#[test] // rq-7442f276
+fn for_restart_keeps_a_negative_lf_record_even_when_makereal_defines_gibbs() {
+    let dir = temp_dir();
+    let db = database_in(
+        &dir,
+        &[record_line(
+            "imag",
+            RecordStatus::Ok,
+            Some(0.0),
+            Some(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -120.0, 400.0, 500.0]),
+            true,
+        )],
+    );
+    let run = cjkqc(&[&db, "--for-restart", "--makereal", "--filename"]);
+    assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
+    assert_eq!(stdout(&run).trim(), "filename\nimag");
+}
+
+#[test] // rq-b545c2c7
+fn for_restart_keeps_a_negative_lf_record_under_ignoreimag() {
+    let dir = temp_dir();
+    let db = database_in(
+        &dir,
+        &[record_line(
+            "imag",
+            RecordStatus::Ok,
+            Some(0.0),
+            Some(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -120.0, 400.0, 500.0]),
+            true,
+        )],
+    );
+    let run = cjkqc(&[&db, "--for-restart", "--ignoreimag", "--filename"]);
+    assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
+    assert_eq!(stdout(&run).trim(), "filename\nimag");
+}
+
+#[test] // rq-44fb75dc
+fn for_restart_keeps_an_ok_record_with_undefined_gibbs() {
+    let dir = temp_dir();
+    let db = database_in(
+        &dir,
+        &[
+            record_line("bare", RecordStatus::Ok, Some(0.0), None, false),
+            record_line(
+                "healthy",
+                RecordStatus::Ok,
+                Some(0.0),
+                Some(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 500.0, 1000.0, 1500.0]),
+                true,
+            ),
+        ],
+    );
+    let run = cjkqc(&[&db, "--for-restart", "--filename"]);
+    assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
+    assert_eq!(stdout(&run).trim(), "filename\nbare");
+}
+
+#[test] // rq-7479c85b
+fn for_restart_excludes_a_healthy_ok_record() {
+    let dir = temp_dir();
+    let db = database_in(
+        &dir,
+        &[record_line(
+            "healthy",
+            RecordStatus::Ok,
+            Some(0.0),
+            Some(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 500.0, 1000.0, 1500.0]),
+            true,
+        )],
+    );
+    let run = cjkqc(&[&db, "--for-restart", "--filename"]);
+    assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
+    assert_eq!(stdout(&run).trim(), "filename");
+}
+
+#[test] // rq-ab963187
+fn the_status_selectors_are_mutually_exclusive() {
+    let dir = temp_dir();
+    let db = database_in(
+        &dir,
+        &[record_line(
+            "failed",
+            RecordStatus::Failed,
+            None,
+            None,
+            false,
+        )],
+    );
+    let run = cjkqc(&[&db, "--unfinished", "--for-restart"]);
+    assert_eq!(run.status.code(), Some(2), "{}", stderr(&run));
+}
+
+#[test] // rq-afd378f7
+fn a_status_selector_counts_as_a_manipulation() {
+    let dir = temp_dir();
+    let db = database_in(
+        &dir,
+        &[record_line(
+            "failed",
+            RecordStatus::Failed,
+            None,
+            None,
+            false,
+        )],
+    );
+    let run = cjkqc(&[&db, "--unfinished"]);
+    assert_eq!(run.status.code(), Some(2), "{}", stderr(&run));
+}
+
+#[test] // rq-fa62fda5
+fn later_filters_apply_to_the_selected_records() {
+    let dir = temp_dir();
+    let db = database_in(
+        &dir,
+        &[
+            record_line(
+                "failed",
+                RecordStatus::Failed,
+                None,
+                Some(&[-100.0, 100.0]),
+                false,
+            ),
+            record_line(
+                "truncated",
+                RecordStatus::Truncated,
+                Some(-1.0),
+                Some(&[100.0, 200.0]),
+                false,
+            ),
+        ],
+    );
+    let run = cjkqc(&[&db, "--unfinished", "--filter-lt", "lf", "0", "--filename"]);
+    assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
+    assert_eq!(stdout(&run).trim(), "filename\nfailed");
+}
+
+#[test] // rq-a1f01a37
+fn a_status_selector_keeps_partial_observables_for_printing() {
+    let dir = temp_dir();
+    let db = database_in(
+        &dir,
+        &[record_line(
+            "cut",
+            RecordStatus::Truncated,
+            Some(-1.5),
+            None,
+            false,
+        )],
+    );
+    let run = cjkqc(&[&db, "--unfinished", "--filename", "--el"]);
+    assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
+    let text = stdout(&run);
+    let table = rows(&text);
+    assert_eq!(table[0], ["filename", "el"]);
+    assert_eq!(table[1], ["cut", "-1.5000000000"]);
 }
 
 #[test] // rq-6d5b5f10

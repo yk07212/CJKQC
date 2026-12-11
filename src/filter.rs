@@ -46,6 +46,24 @@ pub enum Grouping {
     Unit,
 }
 
+/// The first pipeline stage's selection (`rqm/filtering.md` Status
+/// Selection): the default keeps only `ok` records, while the selectors
+/// admit failed, truncated, and restart-worthy records.
+///
+/// (rq-adf957ac rq-037cddc0)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StatusSelection {
+    /// Keep only records whose status is `ok`.
+    #[default]
+    Ok,
+    /// `--unfinished`: keep only `failed` and `truncated` records.
+    Unfinished,
+    /// `--for-restart`: keep failed or truncated records, records with a
+    /// defined negative `lf`, or records whose derived `g` is undefined or
+    /// not finite at the run's conditions.
+    ForRestart,
+}
+
 /// The comparison a cutoff applies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CmpOp {
@@ -286,6 +304,9 @@ impl From<ExtractError> for FilterError {
 /// (rq-773db11b)
 #[derive(Debug, Clone, Default)]
 pub struct FilterSpec {
+    /// The first-stage status selection (`rqm/filtering.md` Status
+    /// Selection).
+    pub status_selection: StatusSelection,
     /// `--extract`/`--nextract`: raw query strings and direction.
     pub extract: Option<(Vec<String>, ExtractMode)>,
     /// `--rename` component renames, chained in command order
@@ -731,18 +752,43 @@ pub fn extract_matches(pattern: &ExtractPattern, components: Option<&Components>
     }
 }
 
-/// Runs the full manipulation pipeline, including the ok-only pre-filter,
+/// Whether a record enters the pipeline under the run's status selection.
+/// `--unfinished` keeps both non-`ok` statuses, while `--for-restart` adds a
+/// defined negative `lf` and an undefined or non-finite derived `g` to the
+/// non-`ok` statuses (`rqm/filtering.md` Status Selection).
+///
+/// (rq-adf957ac rq-037cddc0)
+fn status_selected(record: &Record, selection: StatusSelection, memo: &ThermoMemo) -> bool {
+    match selection {
+        StatusSelection::Ok => record.status == RecordStatus::Ok,
+        StatusSelection::Unfinished => record.status != RecordStatus::Ok,
+        StatusSelection::ForRestart => {
+            if record.status != RecordStatus::Ok {
+                return true;
+            }
+            if property_value(record, Property::Lf, memo).is_some_and(|lf| lf < 0.0) {
+                return true;
+            }
+            match property_value(record, Property::G, memo) {
+                None => true,
+                Some(gibbs) => !gibbs.is_finite(),
+            }
+        }
+    }
+}
+
+/// Runs the full manipulation pipeline, including the status selection,
 /// `--rename`, grouping, and the implicit `el` sort; never mutates the
 /// input. Renames apply to the survivors in command order before every
 /// composition-dependent stage (`rqm/composition.md`). Extract queries are
 /// parsed here (composition grouping) and an unparsable query is reported
 /// instead of silently matching nothing. The memo carries the run's
 /// thermochemistry conditions (`rqm/thermo.md`) and derives each record at
-/// most once across every Gibbs-valued stage: the `g` cutoff, the `g` sort
-/// key, the `g` uniqueness metric, and `--glob` (`rqm/thermo.md`
-/// Performance).
+/// most once across every Gibbs-valued stage: the status selection's
+/// `--for-restart` test, the `g` cutoff, the `g` sort key, the `g`
+/// uniqueness metric, and `--glob` (`rqm/thermo.md` Performance).
 ///
-/// (rq-bc3e1482 rq-0137b5f9 rq-8b44ad8d rq-958da001 rq-2c3246dc rq-ae71d266)
+/// (rq-bc3e1482 rq-0137b5f9 rq-8b44ad8d rq-958da001 rq-2c3246dc rq-ae71d266 rq-adf957ac)
 pub fn apply_filters(
     records: &[Record],
     spec: &FilterSpec,
@@ -750,7 +796,7 @@ pub fn apply_filters(
 ) -> Result<FilterOutcome, FilterError> {
     let mut current: Vec<Record> = records
         .iter()
-        .filter(|record| record.status == RecordStatus::Ok)
+        .filter(|record| status_selected(record, spec.status_selection, memo))
         .cloned()
         .collect();
 

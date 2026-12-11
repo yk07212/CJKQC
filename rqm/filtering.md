@@ -16,7 +16,8 @@ CJKQC <inputs>… [--manipulation flags] [print flags…] [settings flags…] [-
   error. The collected/merged records then flow through the pipeline.
 - **Manipulation flags** are: `--add-correction`
   (`rqm/correction.md`), `--extrapolate`
-  (`rqm/extrapolation.md`), `--rename` (`rqm/composition.md`), `--extract`,
+  (`rqm/extrapolation.md`), `--rename` (`rqm/composition.md`),
+  `--unfinished`, `--for-restart`, `--extract`,
   `--nextract`, `--cut`,
   `--cutr`, `--pass`, `--passr`, `--is`, `--isnot`, `--filter-lt`,
   `--filter-ge`, `--rel-filter-lt`, `--rel-filter-ge`, `--uniq`,
@@ -37,16 +38,21 @@ CJKQC <inputs>… [--manipulation flags] [print flags…] [settings flags…] [-
   A run with manipulation flags but neither `--out` nor a print flag is a
   usage error (exit 2): the manipulated database is stored nowhere and
   nothing prints, so the run would do nothing.
-- Failed and truncated records (`rqm/record.md`) leave the pipeline before
-  its first stage; their count is reported on stderr as
+- Without `--unfinished` or `--for-restart`, failed and truncated records
+  (`rqm/record.md`) leave the pipeline before its first stage; their count is
+  reported on stderr as
   `excluded <k> records with status failed or truncated` when non-zero.
+  Those two flags replace the implicit drop with an explicit status
+  selection (`rqm/filtering.md` Status Selection).
 
 ## Pipeline Order <!-- rq-0137b5f9 -->
 
 The stages run in this fixed order (mirroring JKQC's `filter`), each per
 group as defined below:
 
-1. drop non-`ok` records
+1. status selection (default: keep only `ok`; `--unfinished` and
+   `--for-restart` select other records, `rqm/filtering.md` Status
+   Selection)
 2. `--rename`, in command order (`rqm/composition.md`)
 3. `--extract` / `--nextract` (`rqm/filtering.md` below)
 4. cutoffs, in the order the flags were given
@@ -89,6 +95,40 @@ present but `--sort` is not, records sort by `el` ascending first.
   `--noname`.
 - Groups are processed in order of first appearance; results preserve
   global record order within each stage.
+
+## Status Selection <!-- rq-adf957ac -->
+
+The first pipeline stage decides which records enter the rest of the
+pipeline. Without a status-selection flag it keeps only records whose status
+is `ok`; failed and truncated records are dropped and counted on stderr.
+
+`--unfinished` and `--for-restart` are manipulation flags that replace the
+implicit ok-only drop with an explicit selection. The two flags are mutually
+exclusive; giving both is a usage error (exit 2).
+
+- `--unfinished` keeps only records whose status is `failed` or `truncated`.
+- `--for-restart` keeps a record when any one of these holds:
+  - its status is `failed`;
+  - its status is `truncated`;
+  - its lowest stored vibrational frequency (`lf`) is defined and negative;
+  - its derived Gibbs free energy `g` at the run's conditions is undefined
+    or not finite (`rqm/thermo.md`).
+
+The `--for-restart` test uses the run's thermochemistry settings (`--temp`,
+`--fc`, `--fscale`, `--makereal`, `--ignoreimag`); frequency print columns
+stay raw (`rqm/filtering.md` Printing). A missing `lf` does not match the
+frequency test on its own, but a record with an undefined or non-finite `g`
+matches the free-energy test. The four conditions are alternatives; a record
+that matches more than one is kept once. The non-finite branch is defensive:
+`rqm/thermo.md` reports a derivation with any non-finite term as undefined, so
+both cases select the record.
+
+Both flags preserve the surviving records' statuses and stored observables.
+Records that do not match an explicit selector are not implicitly excluded,
+so a run with either flag prints no `excluded ... status failed or truncated`
+warning. The later stages (`--rename`, `--extract`, cutoffs, uniqueness,
+reacted detection, sort, select, arbalign, `--glob`, `--shuffle`) run over
+the selected records in the fixed pipeline order.
 
 ## Extract and Nextract <!-- rq-7b7e2114 -->
 
@@ -316,8 +356,9 @@ disable it.
   and polarizabilities print in atomic units. The relative-cutoff
   kcal/mol conversion above and the `dip` cutoff's atomic units are
   unaffected by `--unit`.
-- A run that manipulates prints the pipeline survivors (all status
-  `ok`); a run with print flags but no manipulation flag prints every
+- A run that manipulates prints the pipeline survivors (statuses preserved
+  by the status selection, `rqm/filtering.md` Status Selection); a run with
+  print flags but no manipulation flag prints every
   record as loaded, in file order — printing alone is not an operation
   on the data. `--add-correction` (`rqm/correction.md`) is the one
   manipulation flag that does not change which records a run writes when
@@ -336,7 +377,9 @@ disable it.
 
 ### Types <!-- rq-ea151d18 -->
 
-- `FilterSpec` — the whole manipulation: `extract: Option<(Vec<String>, <!-- rq-773db11b -->
+- `FilterSpec` — the whole manipulation: `status_selection: <!-- rq-773db11b -->
+  StatusSelection` (`rqm/filtering.md` Status Selection), `extract:
+  Option<(Vec<String>,
   ExtractMode)>` with `ExtractMode::{Keep, Drop}`, `renames:
   Vec<RenameSpec>` (`rqm/composition.md`), `cutoffs:
   Vec<Cutoff>`, `uniq: Option<UniqMode>` (`rqm/uniqueness.md`),
@@ -347,6 +390,11 @@ disable it.
   `seed: u64`, `grouping: Grouping` (`Grouping::{Composition, Unit}`),
   `parallel: usize` (the run's `--parallel` worker count, read only by the
   arbalign stage).
+- `StatusSelection` — the first-stage selection: `Ok` (the default, keeps <!-- rq-037cddc0 -->
+  only status `ok`), `Unfinished` (`--unfinished`, keeps status `failed` or
+  `truncated`), or `ForRestart` (`--for-restart`, keeps status `failed` or
+  `truncated`, a defined negative `lf`, or an undefined or non-finite
+  derived `g` at the run's conditions).
 - `ExtractMode` — `Keep` (`--extract`) or `Drop` (`--nextract`). <!-- rq-b0d6f2f5 -->
 - `ExtractPattern` — a parsed pattern: pairs `(count, code)` (zero allowed) <!-- rq-0186810c -->
   and a wildcard `Wildcard::{None, Any, Exactly(u32), Only(Vec<String>),
@@ -389,8 +437,10 @@ disable it.
   `el`, `g`, `elcorr`, and `gcorr` through the derived-property registry on
   the run's memo, `rqm/thermo.md` and `rqm/correction.md`).
 - `apply_filters(records: &[Record], spec: &FilterSpec, memo: &ThermoMemo) -> Result<FilterOutcome, <!-- rq-bc3e1482 -->
-  FilterError>` — the full pipeline including the ok-only pre-filter and
-  grouping; never mutates the input. The renames apply to the survivors in
+  FilterError>` — the full pipeline including the status selection and
+  grouping; never mutates the input. The status selection applies before
+  every other stage, and `StatusSelection::ForRestart` uses `memo` for its
+  Gibbs free-energy test. The renames apply to the survivors in
   command order before extraction, and a merge beyond `u32::MAX` surfaces as
   `FilterError::Rename` with the offending record's name
   (`rqm/composition.md`). The memo carries the run's
@@ -438,6 +488,8 @@ disable it.
   inside a derivation and never edit a record).
 - Spreadsheet output: milestone 7 (`--movie` and `--write-xyz` are
   specified in `rqm/movie.md`).
+- Resubmitting or re-running QC jobs: `--unfinished` and `--for-restart`
+  only select records; they never launch calculations.
 - stdin input (`rqm/collection.md`).
 
 ## Gherkin Scenarios <!-- rq-ad88b915 -->
@@ -647,6 +699,76 @@ Feature: Filtering, sorting, and printing
     When a manipulation runs
     Then the failed record is absent from the output
     And stderr reports 1 excluded record with status failed or truncated
+
+  @rq-69250387
+  Scenario: --unfinished keeps only failed and truncated records
+    Given a database with one ok record, one failed record, and one truncated record
+    When CJKQC is invoked with the database, "--unfinished --status --filename" and no --out
+    Then the printed table lists exactly the failed and truncated records
+    And their status cells print failed and truncated
+
+  @rq-08cf3ae9
+  Scenario: --unfinished writes selected records with their status preserved
+    Given a database with one ok record and one truncated record
+    When CJKQC is invoked with the database and "--unfinished --out unfinished.jsonl"
+    Then unfinished.jsonl contains exactly the truncated record
+    And the written record still has status truncated
+    And stdout contains "filtered 1 records into unfinished.jsonl"
+
+  @rq-47277ed0
+  Scenario: A status selector suppresses the implicit exclusion warning
+    Given a database with one ok record and one failed record
+    When CJKQC is invoked with the database, "--unfinished --filename" and no --out
+    Then stderr does not contain "excluded"
+
+  @rq-7442f276
+  Scenario: --for-restart keeps a negative-lf record even when --makereal defines its Gibbs
+    Given an ok record with frequencies [-120.0, 400.0]
+    When CJKQC is invoked with the database, "--for-restart --makereal --filename" and no --out
+    Then the record is printed
+
+  @rq-b545c2c7
+  Scenario: --for-restart keeps a negative-lf record under --ignoreimag
+    Given an ok record with frequencies [-120.0, 400.0, 500.0]
+    When CJKQC is invoked with the database, "--for-restart --ignoreimag --filename" and no --out
+    Then the record is printed
+
+  @rq-44fb75dc
+  Scenario: --for-restart keeps an ok record with undefined Gibbs free energy
+    Given an ok record with no geometry and no vibrational frequencies
+    And an ok record with a complete geometry, positive frequencies, and defined Gibbs free energy
+    When CJKQC is invoked with the database, "--for-restart --filename" and no --out
+    Then only the record with undefined Gibbs free energy is printed
+
+  @rq-7479c85b
+  Scenario: --for-restart excludes a healthy ok record
+    Given an ok record with a complete geometry, positive frequencies, and defined Gibbs free energy
+    When CJKQC is invoked with the database, "--for-restart --filename" and no --out
+    Then the table contains only its header row
+
+  @rq-ab963187
+  Scenario: The status selectors are mutually exclusive
+    Given a database with one failed record
+    When CJKQC is invoked with the database, "--unfinished --for-restart" and no --out
+    Then the exit code is 2
+
+  @rq-afd378f7
+  Scenario: A status selector counts as a manipulation
+    Given a database with one failed record
+    When CJKQC is invoked with the database and "--unfinished" and no --out and no print flag
+    Then the exit code is 2
+
+  @rq-fa62fda5
+  Scenario: Later filters apply to the selected records
+    Given a database with one failed record with lf -100.0 and one truncated record with lf 100.0
+    When CJKQC is invoked with the database, "--unfinished --filter-lt lf 0 --filename" and no --out
+    Then only the failed record is printed
+
+  @rq-a1f01a37
+  Scenario: A status selector keeps partial observables for printing
+    Given a truncated record with electronic energy -1.5 and no vibrational frequencies
+    When CJKQC is invoked with the database, "--unfinished --filename --el" and no --out
+    Then the energy cell prints -1.5000000000
 
   @rq-d1cfac2d
   Scenario: Stage order is fixed

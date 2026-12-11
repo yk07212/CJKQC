@@ -291,7 +291,10 @@ re-reading file names.
         values may still be present.
 \end{description}
 
-The filtering steps drop all non-\fld{ok} records before anything else and
-report their count as a warning. A print-only run prints the
-records as loaded, so a failed record can still appear in a table unless you
-filter it out.
+By default, the filtering steps drop all non-\fld{ok} records before anything
+else and report their count as a warning. Add \flg{--unfinished} to keep only
+the \fld{failed} and \fld{truncated} records instead, or \flg{--for-restart} to
+keep those records together with \fld{ok} records that have an imaginary mode
+or no usable Gibbs free energy (Section~\ref{sec:status-selection}). A
+print-only run prints the records as loaded, so a failed record can still
+appear in a table unless you filter it out.

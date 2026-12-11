@@ -183,6 +183,22 @@
     "title": "Identical keys collapse, differing decimals do not",
     "type": "scenario"
   },
+  "rq-037cddc0": {
+    "decl": "- `StatusSelection` — the first-stage selection: `Ok` (the default, keeps",
+    "file": "filtering",
+    "refs": [
+      {
+        "file": "src/filter.rs",
+        "kind": "code"
+      },
+      {
+        "file": "tests/filter.rs",
+        "kind": "code"
+      }
+    ],
+    "title": "StatusSelection",
+    "type": "api-item"
+  },
   "rq-03ad3478": {
     "decl": "Scenario: The count-range cap holds exactly 1000 values",
     "file": "filtering",
@@ -445,6 +461,18 @@
     "refs": [],
     "title": "Flag Value",
     "type": "section"
+  },
+  "rq-08cf3ae9": {
+    "decl": "Scenario: --unfinished writes selected records with their status preserved",
+    "file": "filtering",
+    "refs": [
+      {
+        "file": "tests/cli.rs",
+        "kind": "code"
+      }
+    ],
+    "title": "--unfinished writes selected records with their status preserved",
+    "type": "scenario"
   },
   "rq-09af191f": {
     "decl": "Scenario: Bare --hydration distributes over the hydration states of water",
@@ -4520,6 +4548,18 @@
     "title": "A non-finite coordinate leaves a record untouched",
     "type": "scenario"
   },
+  "rq-44fb75dc": {
+    "decl": "Scenario: --for-restart keeps an ok record with undefined Gibbs free energy",
+    "file": "filtering",
+    "refs": [
+      {
+        "file": "tests/cli.rs",
+        "kind": "code"
+      }
+    ],
+    "title": "--for-restart keeps an ok record with undefined Gibbs free energy",
+    "type": "scenario"
+  },
   "rq-4501ef81": {
     "decl": "Scenario: Components serialize alphabetically regardless of insertion order",
     "file": "record",
@@ -4637,6 +4677,18 @@
       }
     ],
     "title": "Fractional decimal counts are accepted",
+    "type": "scenario"
+  },
+  "rq-47277ed0": {
+    "decl": "Scenario: A status selector suppresses the implicit exclusion warning",
+    "file": "filtering",
+    "refs": [
+      {
+        "file": "tests/cli.rs",
+        "kind": "code"
+      }
+    ],
+    "title": "A status selector suppresses the implicit exclusion warning",
     "type": "scenario"
   },
   "rq-478fad20": {
@@ -6549,6 +6601,18 @@
     "title": "A solvent absent from the final record set is a usage error",
     "type": "scenario"
   },
+  "rq-69250387": {
+    "decl": "Scenario: --unfinished keeps only failed and truncated records",
+    "file": "filtering",
+    "refs": [
+      {
+        "file": "tests/cli.rs",
+        "kind": "code"
+      }
+    ],
+    "title": "--unfinished keeps only failed and truncated records",
+    "type": "scenario"
+  },
   "rq-69c48453": {
     "decl": "Scenario: A single-point file reports no frequencies or symmetry number",
     "file": "parsers/orca",
@@ -7188,6 +7252,30 @@
     "title": "Duplicate candidate names are fatal",
     "type": "scenario"
   },
+  "rq-7442f276": {
+    "decl": "Scenario: --for-restart keeps a negative-lf record even when --makereal defines its Gibbs",
+    "file": "filtering",
+    "refs": [
+      {
+        "file": "tests/cli.rs",
+        "kind": "code"
+      }
+    ],
+    "title": "--for-restart keeps a negative-lf record even when --makereal defines its Gibbs",
+    "type": "scenario"
+  },
+  "rq-7479c85b": {
+    "decl": "Scenario: --for-restart excludes a healthy ok record",
+    "file": "filtering",
+    "refs": [
+      {
+        "file": "tests/cli.rs",
+        "kind": "code"
+      }
+    ],
+    "title": "--for-restart excludes a healthy ok record",
+    "type": "scenario"
+  },
   "rq-74c176bd": {
     "decl": "Scenario: Energies within the rounding agree and collapse",
     "file": "uniqueness",
@@ -7344,7 +7432,7 @@
     "type": "scenario"
   },
   "rq-773db11b": {
-    "decl": "- `FilterSpec` — the whole manipulation: `extract: Option<(Vec<String>,",
+    "decl": "- `FilterSpec` — the whole manipulation: `status_selection:",
     "file": "filtering",
     "refs": [
       {
@@ -10260,6 +10348,18 @@
     "title": "locate answers every pattern from one call",
     "type": "scenario"
   },
+  "rq-a1f01a37": {
+    "decl": "Scenario: A status selector keeps partial observables for printing",
+    "file": "filtering",
+    "refs": [
+      {
+        "file": "tests/cli.rs",
+        "kind": "code"
+      }
+    ],
+    "title": "A status selector keeps partial observables for printing",
+    "type": "scenario"
+  },
   "rq-a1f4c207": {
     "decl": "- `tests/conformance.rs` — the manifest-driven suite; it builds",
     "file": "parsers/conformance",
@@ -10713,6 +10813,18 @@
     "title": "A record without a correction fails corrected cutoffs except inequality",
     "type": "scenario"
   },
+  "rq-ab963187": {
+    "decl": "Scenario: The status selectors are mutually exclusive",
+    "file": "filtering",
+    "refs": [
+      {
+        "file": "tests/cli.rs",
+        "kind": "code"
+      }
+    ],
+    "title": "The status selectors are mutually exclusive",
+    "type": "scenario"
+  },
   "rq-ab9f329c": {
     "decl": "Scenario: An unresolvable name leaves components absent",
     "file": "composition",
@@ -10862,6 +10974,23 @@
     "title": "A corrected member without thermochemistry contributes nothing",
     "type": "scenario"
   },
+  "rq-adf957ac": {
+    "decl": "## Status Selection",
+    "file": "filtering",
+    "level": 2,
+    "refs": [
+      {
+        "file": "src/filter.rs",
+        "kind": "code"
+      },
+      {
+        "file": "tests/filter.rs",
+        "kind": "code"
+      }
+    ],
+    "title": "Status Selection",
+    "type": "section"
+  },
   "rq-ae11003d": {
     "decl": "Scenario: A missing source is fatal",
     "file": "extrapolation",
@@ -11009,6 +11138,18 @@
     ],
     "title": "SolventConditions",
     "type": "api-item"
+  },
+  "rq-afd378f7": {
+    "decl": "Scenario: A status selector counts as a manipulation",
+    "file": "filtering",
+    "refs": [
+      {
+        "file": "tests/cli.rs",
+        "kind": "code"
+      }
+    ],
+    "title": "A status selector counts as a manipulation",
+    "type": "scenario"
   },
   "rq-afe58819": {
     "decl": "Scenario: A hidden final structure leaves geometry absent",
@@ -11367,6 +11508,18 @@
     "refs": [],
     "title": "derived_value",
     "type": "api-item"
+  },
+  "rq-b545c2c7": {
+    "decl": "Scenario: --for-restart keeps a negative-lf record under --ignoreimag",
+    "file": "filtering",
+    "refs": [
+      {
+        "file": "tests/cli.rs",
+        "kind": "code"
+      }
+    ],
+    "title": "--for-restart keeps a negative-lf record under --ignoreimag",
+    "type": "scenario"
   },
   "rq-b56902e0": {
     "decl": "Scenario: No skip note when every record becomes a file",
@@ -15710,6 +15863,18 @@
       }
     ],
     "title": "A non-letter solvent code is a usage error",
+    "type": "scenario"
+  },
+  "rq-fa62fda5": {
+    "decl": "Scenario: Later filters apply to the selected records",
+    "file": "filtering",
+    "refs": [
+      {
+        "file": "tests/cli.rs",
+        "kind": "code"
+      }
+    ],
+    "title": "Later filters apply to the selected records",
     "type": "scenario"
   },
   "rq-fa8178d7": {
